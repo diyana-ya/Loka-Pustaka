@@ -1,31 +1,62 @@
-import { Flame, Award, Target, CheckCircle2, Plus } from 'lucide-react';
-import { LEADERBOARD_STUDENTS, type BadgeItem } from '../data/libraryData';
+import { useState, useMemo } from 'react';
+import {
+  Flame,
+  Award,
+  Target,
+  CheckCircle2,
+  Plus,
+  Share2,
+  Users,
+  MessageSquare,
+} from 'lucide-react';
+import type { BadgeItem, BookClub, MemberProfile } from '../data/libraryData';
 
 interface GamificationViewProps {
   streakDays: number;
+  streakPoints: number;
   minutesReadThisMonth: number;
   booksCompletedThisMonth: number;
   monthlyBookGoal: number;
   todayLogged: boolean;
   onLogReadingSession: () => void;
   badges: BadgeItem[];
+  members: MemberProfile[];
+  clubs: BookClub[];
   userName: string | null;
   userCampus: string;
+  onOpenPublicProfile: (member: MemberProfile) => void;
+  onShareStreakToClub: (clubId: string) => void;
+  onShareStreakToDm: () => void;
 }
 
 const WEEK_DAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
 export function GamificationView({
   streakDays,
+  streakPoints,
   minutesReadThisMonth,
   booksCompletedThisMonth,
   monthlyBookGoal,
   todayLogged,
   onLogReadingSession,
   badges,
+  members,
+  clubs,
   userName,
   userCampus,
+  onOpenPublicProfile,
+  onShareStreakToClub,
+  onShareStreakToDm,
 }: GamificationViewProps) {
+  const [shareMenuOpen, setShareMenuOpen] = useState(false);
+  const [selectedClubId, setSelectedClubId] = useState(clubs[0]?.id || '');
+
   const challengePercent = Math.min(
     100,
     Math.round((booksCompletedThisMonth / monthlyBookGoal) * 100)
@@ -35,35 +66,154 @@ export function GamificationView({
 
   const displayName = userName || 'Kamu (Mahasiswa)';
 
+  const leaderboardRows = useMemo(() => {
+    const entries: {
+      id: string;
+      name: string;
+      campus: string;
+      streak: number;
+      minutes: number;
+      books: number;
+      isMe: boolean;
+      member?: MemberProfile;
+    }[] = members.map((m) => ({
+      id: m.id,
+      name: m.name,
+      campus: m.campus,
+      streak: m.streakDays,
+      minutes: m.minutesRead,
+      books: m.booksCompleted,
+      isMe: false,
+      member: m,
+    }));
+
+    entries.push({
+      id: 'me',
+      name: displayName,
+      campus: userCampus,
+      streak: streakDays,
+      minutes: minutesReadThisMonth,
+      books: booksCompletedThisMonth,
+      isMe: true,
+    });
+
+    return entries.sort((a, b) => b.minutes - a.minutes || b.streak - a.streak);
+  }, [members, displayName, userCampus, streakDays, minutesReadThisMonth, booksCompletedThisMonth]);
+
   return (
     <div className="space-y-12 pb-16">
-      {/* Header & Primary Interactive Action */}
-      <section className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-[#E2DCCE] dark:border-[#272D2A] pb-6">
+      {/* Header & Primary Interactive Actions */}
+      <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-[#E2DCCE] dark:border-[#272D2A] pb-6">
         <div className="max-w-2xl space-y-2">
           <p className="text-xs font-semibold tracking-wide text-[#1E3F32] dark:text-[#68B894]">
-            Jejak Kebiasaan Membaca
+            Jejak Kebiasaan Membaca · {streakPoints} Poin Streak
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#22252A] dark:text-[#F2EFE8]">
             Streak harian, tantangan bulanan, dan lencana
           </h1>
           <p className="text-sm sm:text-base text-[#52565E] dark:text-[#A4ABA8]">
-            Bangun ritme membaca 15 menit setiap hari bersama teman-teman kampus, kumpulkan lencana pencapaian, dan buka bonus kuota pinjam.
+            Bangun ritme membaca 15 menit setiap hari bersama teman-teman kampus, tukar poin streak untuk perpanjangan pinjam, dan bagikan pencapaianmu.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onLogReadingSession}
-          className={`inline-flex items-center gap-2 rounded-lg px-5 py-3 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
-            todayLogged
-              ? 'border border-[#1E3F32]/35 dark:border-[#68B894]/35 bg-[#1E3F32]/10 dark:bg-[#68B894]/15 text-[#1E3F32] dark:text-[#68B894] hover:bg-[#1E3F32]/15'
-              : 'bg-[#C87D55] hover:bg-[#B86D45] text-[#1E2024]'
-          }`}
-        >
-          <Plus className="h-4 w-4" />
-          <span>{todayLogged ? 'Tambah Sesi +15 Menit Lagi' : 'Catat Sesi Baca Hari Ini (+15 mnt)'}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setShareMenuOpen((v) => !v)}
+            className="inline-flex items-center gap-2 rounded-lg border border-[#1E3F32] dark:border-[#68B894] px-4 py-3 text-xs sm:text-sm font-semibold text-[#1E3F32] dark:text-[#68B894] hover:bg-[#1E3F32]/10 transition-colors whitespace-nowrap"
+          >
+            <Share2 className="h-4 w-4" />
+            <span>Bagikan Pencapaian Streak</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onLogReadingSession}
+            className={`inline-flex items-center gap-2 rounded-lg px-5 py-3 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
+              todayLogged
+                ? 'border border-[#1E3F32]/35 dark:border-[#68B894]/35 bg-[#1E3F32]/10 dark:bg-[#68B894]/15 text-[#1E3F32] dark:text-[#68B894] hover:bg-[#1E3F32]/15'
+                : 'bg-[#C87D55] hover:bg-[#B86D45] text-[#1E2024]'
+            }`}
+          >
+            <Plus className="h-4 w-4" />
+            <span>
+              {todayLogged ? 'Tambah Sesi +15 Menit Lagi' : 'Catat Sesi Baca Hari Ini (+15 mnt)'}
+            </span>
+          </button>
+        </div>
       </section>
+
+      {/* Expandable Share Streak Panel */}
+      {shareMenuOpen && (
+        <section
+          aria-label="Bagikan pencapaian streak"
+          className="rounded-xl border border-[#1E3F32]/35 dark:border-[#68B894]/35 bg-[#EFEAE0] dark:bg-[#1B201E] p-5 space-y-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-lg font-bold text-[#22252A] dark:text-[#F2EFE8]">
+                Bagikan Kartu Progres Streak ({streakDays} Hari)
+              </h2>
+              <p className="text-xs text-[#52565E] dark:text-[#A4ABA8]">
+                Pilih tujuan pengiriman kartu progres streak harianmu: ruang diskusi Klub Baca atau DM teman mutual.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="rounded-lg border border-[#E2DCCE] dark:border-[#272D2A] bg-[#F8F5EE] dark:bg-[#141716] p-4 space-y-3">
+              <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E3F32] dark:text-[#68B894]">
+                <Users className="h-4 w-4" />
+                <span>Kirim ke Ruang Diskusi Klub Baca</span>
+              </p>
+              <select
+                value={selectedClubId}
+                onChange={(e) => setSelectedClubId(e.target.value)}
+                aria-label="Pilih klub baca tujuan"
+                className="w-full rounded-lg border border-[#DCD4C4] dark:border-[#2C3330] bg-[#EFEAE0] dark:bg-[#1B201E] px-3 py-2 text-xs text-[#22252A] dark:text-[#F2EFE8]"
+              >
+                {clubs.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => {
+                  onShareStreakToClub(selectedClubId);
+                  setShareMenuOpen(false);
+                }}
+                className="w-full rounded-lg bg-[#1E3F32] dark:bg-[#68B894] px-4 py-2 text-xs font-semibold text-[#F8F5EE] dark:text-[#141716] hover:bg-[#163026]"
+              >
+                Kirim ke Diskusi Klub
+              </button>
+            </div>
+
+            <div className="flex flex-col justify-between rounded-lg border border-[#E2DCCE] dark:border-[#272D2A] bg-[#F8F5EE] dark:bg-[#141716] p-4 space-y-3">
+              <div className="space-y-1">
+                <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#A85933] dark:text-[#E09B76]">
+                  <MessageSquare className="h-4 w-4" />
+                  <span>Kirim via Direct Message (DM)</span>
+                </p>
+                <p className="text-xs text-[#52565E] dark:text-[#A4ABA8]">
+                  Ajak teman kampusmu saling menjaga ritme baca mingguan melalui obrolan pribadi.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShareMenuOpen(false);
+                  onShareStreakToDm();
+                }}
+                className="w-full rounded-lg bg-[#C87D55] hover:bg-[#B86D45] px-4 py-2 text-xs font-semibold text-[#1E2024]"
+              >
+                Pilih Teman & Kirim ke DM
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Top Metrics: Streak & Monthly Challenge */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -79,7 +229,10 @@ export function GamificationView({
                   {streakDays}
                 </span>
                 <span className="text-sm font-medium text-[#52565E] dark:text-[#A4ABA8]">
-                  hari beruntun
+                  hari beruntun ·{' '}
+                  <strong className="font-mono text-[#1E3F32] dark:text-[#68B894]">
+                    {streakPoints} poin
+                  </strong>
                 </span>
               </div>
             </div>
@@ -119,7 +272,7 @@ export function GamificationView({
           </div>
 
           <p className="border-t border-[#DFD8C8] dark:border-[#272D2A] pt-4 text-xs leading-relaxed text-[#52565E] dark:text-[#A4ABA8]">
-            Tersedia 1x <strong className="font-semibold text-[#22252A] dark:text-[#F2EFE8]">Streak Freeze</strong> otomatis saat minggu UTS/UAS agar mahasiswa tidak kehilangan progres karena jadwal ujian.
+            Setiap sesi baca memberimu <strong className="font-semibold text-[#22252A] dark:text-[#F2EFE8]">+30 Poin Streak</strong> yang bisa ditukarkan di menu Rak Saya untuk memperpanjang durasi pinjam buku (+7 hari).
           </p>
         </div>
 
@@ -128,7 +281,7 @@ export function GamificationView({
           <div className="flex items-start justify-between gap-4">
             <div>
               <p className="text-xs font-medium text-[#52565E] dark:text-[#A4ABA8]">
-                Tantangan Baca Bulanan · November
+                Tantangan Baca Bulanan · Desember
               </p>
               <h2 className="mt-1 font-display text-2xl font-bold text-[#22252A] dark:text-[#F2EFE8]">
                 Misi 5 Buku & 600 Menit Tenang
@@ -178,7 +331,7 @@ export function GamificationView({
           </div>
 
           <div className="border-t border-[#DFD8C8] dark:border-[#272D2A] pt-4 text-xs text-[#52565E] dark:text-[#A4ABA8]">
-            Hadiah tantangan bulan ini: Akses prioritas antrean buku baru selama 30 hari & bingkai kartu kutipan edisi khusus.
+            Hadiah tantangan bulan ini: Akses prioritas antrean buku baru selama 30 hari & bonus +100 Poin Streak untuk perpanjangan pinjam.
           </div>
         </div>
       </section>
@@ -254,14 +407,14 @@ export function GamificationView({
         </div>
       </section>
 
-      {/* Campus Friendly Leaderboard */}
+      {/* Campus Friendly Leaderboard with Clickable Public Profiles */}
       <section aria-label="Papan peringkat ramah antar kampus" className="space-y-4">
         <div>
           <h2 className="font-display text-2xl font-semibold text-[#22252A] dark:text-[#F2EFE8]">
             Lingkar Pembaca Kampus Pekan Ini
           </h2>
           <p className="text-sm text-[#52565E] dark:text-[#A4ABA8]">
-            Peringkat berbasis konsistensi menit membaca, bukan kecepatan membalik halaman
+            Klik nama pembaca untuk melihat profil publik, mengirim permintaan teman, atau mulai obrolan buku
           </p>
         </div>
 
@@ -278,49 +431,86 @@ export function GamificationView({
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E2DCCE] dark:divide-[#272D2A]">
-              {LEADERBOARD_STUDENTS.map((student) => (
-                <tr key={student.name} className="hover:bg-[#E5DFD2]/60 dark:hover:bg-[#232927]/60">
-                  <td className="px-5 py-3.5 font-mono tabular-nums text-[#52565E] dark:text-[#A4ABA8]">
-                    0{student.rank}
-                  </td>
-                  <td className="px-5 py-3.5 font-medium text-[#22252A] dark:text-[#F2EFE8]">
-                    {student.name}
-                  </td>
-                  <td className="px-5 py-3.5 text-[#52565E] dark:text-[#A4ABA8]">
-                    {student.campus}
-                  </td>
-                  <td className="px-5 py-3.5 text-right font-mono tabular-nums text-[#22252A] dark:text-[#F2EFE8]">
-                    {student.streak} hr
-                  </td>
-                  <td className="px-5 py-3.5 text-right font-mono tabular-nums text-[#22252A] dark:text-[#F2EFE8]">
-                    {student.minutes} mnt
-                  </td>
-                  <td className="px-5 py-3.5 text-right font-mono tabular-nums text-[#22252A] dark:text-[#F2EFE8]">
-                    {student.books}
-                  </td>
-                </tr>
-              ))}
-              {/* Current User Row */}
-              <tr className="bg-[#1E3F32]/10 dark:bg-[#68B894]/15 font-medium">
-                <td className="px-5 py-3.5 font-mono tabular-nums text-[#1E3F32] dark:text-[#68B894]">
-                  05
-                </td>
-                <td className="px-5 py-3.5 text-[#1E3F32] dark:text-[#68B894]">
-                  {displayName}
-                </td>
-                <td className="px-5 py-3.5 text-[#1E3F32]/85 dark:text-[#68B894]/85">
-                  {userCampus}
-                </td>
-                <td className="px-5 py-3.5 text-right font-mono tabular-nums text-[#1E3F32] dark:text-[#68B894]">
-                  {streakDays} hr
-                </td>
-                <td className="px-5 py-3.5 text-right font-mono tabular-nums text-[#1E3F32] dark:text-[#68B894]">
-                  {minutesReadThisMonth} mnt
-                </td>
-                <td className="px-5 py-3.5 text-right font-mono tabular-nums text-[#1E3F32] dark:text-[#68B894]">
-                  {booksCompletedThisMonth}
-                </td>
-              </tr>
+              {leaderboardRows.map((row, index) => {
+                const rankLabel = String(index + 1).padStart(2, '0');
+                return (
+                  <tr
+                    key={row.id}
+                    className={
+                      row.isMe
+                        ? 'bg-[#1E3F32]/10 dark:bg-[#68B894]/15 font-medium'
+                        : 'hover:bg-[#E5DFD2]/60 dark:hover:bg-[#232927]/60'
+                    }
+                  >
+                    <td
+                      className={`px-5 py-3.5 font-mono tabular-nums ${
+                        row.isMe
+                          ? 'text-[#1E3F32] dark:text-[#68B894]'
+                          : 'text-[#52565E] dark:text-[#A4ABA8]'
+                      }`}
+                    >
+                      {rankLabel}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      {row.member ? (
+                        <button
+                          type="button"
+                          onClick={() => onOpenPublicProfile(row.member!)}
+                          className="inline-flex items-center gap-2.5 text-left font-medium text-[#22252A] dark:text-[#F2EFE8] hover:text-[#1E3F32] dark:hover:text-[#68B894] group"
+                        >
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#1E3F32] text-[#F8F5EE] font-display text-[11px] font-bold">
+                            {getInitials(row.name)}
+                          </span>
+                          <span className="group-hover:underline">{row.name}</span>
+                        </button>
+                      ) : (
+                        <span className="inline-flex items-center gap-2.5 font-semibold text-[#1E3F32] dark:text-[#68B894]">
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#C87D55] text-[#1E2024] font-display text-[11px] font-bold">
+                            {getInitials(row.name)}
+                          </span>
+                          <span>{row.name}</span>
+                        </span>
+                      )}
+                    </td>
+                    <td
+                      className={`px-5 py-3.5 ${
+                        row.isMe
+                          ? 'text-[#1E3F32]/85 dark:text-[#68B894]/85'
+                          : 'text-[#52565E] dark:text-[#A4ABA8]'
+                      }`}
+                    >
+                      {row.campus}
+                    </td>
+                    <td
+                      className={`px-5 py-3.5 text-right font-mono tabular-nums ${
+                        row.isMe
+                          ? 'text-[#1E3F32] dark:text-[#68B894]'
+                          : 'text-[#22252A] dark:text-[#F2EFE8]'
+                      }`}
+                    >
+                      {row.streak} hr
+                    </td>
+                    <td
+                      className={`px-5 py-3.5 text-right font-mono tabular-nums ${
+                        row.isMe
+                          ? 'text-[#1E3F32] dark:text-[#68B894]'
+                          : 'text-[#22252A] dark:text-[#F2EFE8]'
+                      }`}
+                    >
+                      {row.minutes} mnt
+                    </td>
+                    <td
+                      className={`px-5 py-3.5 text-right font-mono tabular-nums ${
+                        row.isMe
+                          ? 'text-[#1E3F32] dark:text-[#68B894]'
+                          : 'text-[#22252A] dark:text-[#F2EFE8]'
+                      }`}
+                    >
+                      {row.books}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

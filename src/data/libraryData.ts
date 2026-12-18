@@ -19,6 +19,9 @@ export interface Book {
   rating: number;
   copiesAvailable: number;
   totalCopies: number;
+  physicalCopiesAvailable: number;
+  physicalTotalCopies: number;
+  shelfLocation: string;
   progressPercent?: number;
   coverImage?: string;
   coverPalette: {
@@ -34,6 +37,83 @@ export interface Book {
   shelfTags: ('continue' | 'thesis' | 'bedtime' | 'trending')[];
 }
 
+export interface LoanRecord {
+  id: string;
+  bookId: string;
+  type: 'ebook' | 'physical';
+  borrowedAt: string;
+  dueDate: string; // YYYY-MM-DD
+  extendedCount: number;
+  status: 'Aktif' | 'Menunggu Diambil' | 'Diperpanjang';
+  qrPayload: string;
+}
+
+export interface HistoryRecord {
+  id: string;
+  bookId: string;
+  type: 'ebook' | 'physical';
+  borrowedAt: string;
+  returnedAt: string;
+}
+
+export type FriendStatus = 'none' | 'pending_incoming' | 'pending_outgoing' | 'friend';
+
+export interface UserAccount {
+  memberId: string;
+  name: string;
+  email: string;
+  phone: string;
+  nim: string;
+  campus: string;
+  major: string;
+  city: string;
+  bio: string;
+  password: string;
+  genres: string[];
+  dailyGoal: number;
+  joinedAt: string;
+  membershipTier: string;
+}
+
+export interface MemberProfile {
+  id: string;
+  name: string;
+  email: string;
+  nim: string;
+  campus: string;
+  major: string;
+  city: string;
+  memberId: string;
+  bio: string;
+  genres: string[];
+  booksCompleted: number;
+  minutesRead: number;
+  streakDays: number;
+  favoriteBookId: string;
+  friendStatus: FriendStatus;
+  badgesCount: number;
+  joinedAt: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  senderId: 'me' | string;
+  text: string;
+  timestamp: string;
+  sharedBookId?: string;
+  sharedQuote?: {
+    text: string;
+    bookTitle: string;
+    author: string;
+  };
+  sharedStreak?: {
+    userName: string;
+    streakDays: number;
+    minutesThisMonth: number;
+    booksCompleted: number;
+  };
+}
+
 export interface BadgeItem {
   id: string;
   title: string;
@@ -45,6 +125,26 @@ export interface BadgeItem {
   tier: string;
 }
 
+export interface ClubPost {
+  id: string;
+  authorId: string;
+  author: string;
+  campus: string;
+  timeAgo: string;
+  content: string;
+  replyTo?: {
+    postId: string;
+    author: string;
+    excerpt: string;
+  };
+  taggedBookId?: string;
+  streakShare?: {
+    streakDays: number;
+    minutesThisMonth: number;
+    booksCompleted: number;
+  };
+}
+
 export interface BookClub {
   id: string;
   name: string;
@@ -53,13 +153,7 @@ export interface BookClub {
   schedule: string;
   topic: string;
   joined: boolean;
-  posts: {
-    id: string;
-    author: string;
-    campus: string;
-    timeAgo: string;
-    content: string;
-  }[];
+  posts: ClubPost[];
 }
 
 export interface BookReview {
@@ -74,17 +168,6 @@ export interface BookReview {
   likes: number;
   likedByMe?: boolean;
   createdAt: string;
-}
-
-export interface JourneyStage {
-  step: string;
-  title: string;
-  subtitle: string;
-  spotifyNetflixInspiration: string;
-  genZPainPoint: string;
-  solutionMechanics: string[];
-  targetScreen: 'onboarding' | 'discover' | 'book-detail' | 'reader' | 'gamification' | 'community';
-  ctaLabel: string;
 }
 
 export const HERO_LIBRARY_IMAGE = '/src/assets/images/hero_campus_library_1795657294867.jpg';
@@ -103,6 +186,9 @@ export const BOOKS: Book[] = [
     rating: 4.8,
     copiesAvailable: 3,
     totalCopies: 5,
+    physicalCopiesAvailable: 2,
+    physicalTotalCopies: 4,
+    shelfLocation: 'Rak A3 · Sastra Kontemporer (Perpus Pusat Lt. 2)',
     progressPercent: 64,
     coverImage: '/src/assets/images/cover_senja_jakarta_1795657295833.jpg',
     coverPalette: {
@@ -140,6 +226,9 @@ export const BOOKS: Book[] = [
     rating: 4.9,
     copiesAvailable: 2,
     totalCopies: 6,
+    physicalCopiesAvailable: 3,
+    physicalTotalCopies: 5,
+    shelfLocation: 'Rak C1 · Psikologi Terapan (Perpus Pusat Lt. 1)',
     progressPercent: 32,
     coverImage: '/src/assets/images/cover_atomic_mindset_1795657295057.jpg',
     coverPalette: {
@@ -176,6 +265,9 @@ export const BOOKS: Book[] = [
     rating: 4.7,
     copiesAvailable: 0,
     totalCopies: 4,
+    physicalCopiesAvailable: 2,
+    physicalTotalCopies: 3,
+    shelfLocation: 'Rak D4 · Komputasi & Desain (Perpus Pusat Lt. 3)',
     coverImage: '/src/assets/images/cover_algoritma_hidup_1795657296602.jpg',
     coverPalette: {
       bg: '#1F242B',
@@ -210,6 +302,9 @@ export const BOOKS: Book[] = [
     rating: 4.9,
     copiesAvailable: 4,
     totalCopies: 5,
+    physicalCopiesAvailable: 1,
+    physicalTotalCopies: 2,
+    shelfLocation: 'Rak A7 · Fiksi Spekulatif (Perpus Pusat Lt. 2)',
     coverImage: '/src/assets/images/cover_galaksi_sunyi_1795657296382.jpg',
     coverPalette: {
       bg: '#1D243B',
@@ -219,7 +314,7 @@ export const BOOKS: Book[] = [
     synopsis:
       'Seorang arsiparis muda dikirim ke pos observasi gurun planet jauh untuk mendigitalkan naskah-naskah terakhir peradaban sebelum badai magnetik melanda.',
     whyStudentsLoveIt:
-      'Fiksi ilmiah kontemplatif tanpa adegan bising—nuansanya mirip film Denis Villeneuve dengan fokus pada memori dan bahasa.',
+      'Fiksi ilmiah kontemplatif tanpa adegan bising—nuansanya fokus pada memori, sejarah arsip, dan bahasa.',
     quotes: [
       'Merawat ingatan adalah cara paling sunyi untuk melawan waktu.',
       'Di bawah langit dua cincin planet, sebuah puisi dua baris terasa lebih berat daripada ribuan koordinat bintang.',
@@ -244,6 +339,9 @@ export const BOOKS: Book[] = [
     rating: 4.8,
     copiesAvailable: 5,
     totalCopies: 8,
+    physicalCopiesAvailable: 4,
+    physicalTotalCopies: 6,
+    shelfLocation: 'Rak B1 · Metodologi Riset (Perpus Pusat Lt. 1)',
     progressPercent: 18,
     coverPalette: {
       bg: '#233D36',
@@ -278,6 +376,9 @@ export const BOOKS: Book[] = [
     rating: 4.6,
     copiesAvailable: 3,
     totalCopies: 4,
+    physicalCopiesAvailable: 2,
+    physicalTotalCopies: 3,
+    shelfLocation: 'Rak A2 · Antologi Cerpen (Perpus Pusat Lt. 2)',
     coverPalette: {
       bg: '#3B2F2F',
       accent: '#D4A373',
@@ -309,6 +410,9 @@ export const BOOKS: Book[] = [
     rating: 4.8,
     copiesAvailable: 1,
     totalCopies: 3,
+    physicalCopiesAvailable: 0,
+    physicalTotalCopies: 2,
+    shelfLocation: 'Rak C3 · Sosiologi Digital (Perpus Pusat Lt. 1)',
     coverPalette: {
       bg: '#263238',
       accent: '#80CBC4',
@@ -340,6 +444,9 @@ export const BOOKS: Book[] = [
     rating: 4.7,
     copiesAvailable: 4,
     totalCopies: 5,
+    physicalCopiesAvailable: 2,
+    physicalTotalCopies: 2,
+    shelfLocation: 'Rak D2 · Desain Komunikasi Visual (Perpus Pusat Lt. 3)',
     coverPalette: {
       bg: '#2D2A32',
       accent: '#E07A5F',
@@ -371,6 +478,9 @@ export const BOOKS: Book[] = [
     rating: 4.7,
     copiesAvailable: 6,
     totalCopies: 9,
+    physicalCopiesAvailable: 3,
+    physicalTotalCopies: 4,
+    shelfLocation: 'Rak A5 · Sejarah Budaya (Perpus Pusat Lt. 2)',
     coverPalette: {
       bg: '#3A281E',
       accent: '#C87D55',
@@ -402,6 +512,9 @@ export const BOOKS: Book[] = [
     rating: 4.9,
     copiesAvailable: 4,
     totalCopies: 10,
+    physicalCopiesAvailable: 5,
+    physicalTotalCopies: 6,
+    shelfLocation: 'Rak B4 · Sains Data & Statistik (Perpus Pusat Lt. 1)',
     coverPalette: {
       bg: '#1E3F32',
       accent: '#E9C46A',
@@ -433,6 +546,9 @@ export const BOOKS: Book[] = [
     rating: 4.8,
     copiesAvailable: 5,
     totalCopies: 7,
+    physicalCopiesAvailable: 2,
+    physicalTotalCopies: 3,
+    shelfLocation: 'Rak D6 · Arsitektur & Lingkungan (Perpus Pusat Lt. 3)',
     coverPalette: {
       bg: '#22332B',
       accent: '#8AB17D',
@@ -464,6 +580,9 @@ export const BOOKS: Book[] = [
     rating: 4.8,
     copiesAvailable: 3,
     totalCopies: 6,
+    physicalCopiesAvailable: 1,
+    physicalTotalCopies: 2,
+    shelfLocation: 'Rak A8 · Fiksi Ilmiah (Perpus Pusat Lt. 2)',
     coverPalette: {
       bg: '#202634',
       accent: '#C87D55',
@@ -483,6 +602,233 @@ export const BOOKS: Book[] = [
     shelfTags: ['bedtime'],
   },
 ];
+
+export const INITIAL_LOANS: LoanRecord[] = [
+  {
+    id: 'LP-TRX-4821',
+    bookId: 'senja-di-ujung-sudirman',
+    type: 'ebook',
+    borrowedAt: '2026-12-08',
+    dueDate: '2026-12-22',
+    extendedCount: 0,
+    status: 'Aktif',
+    qrPayload: 'LOKA-TRX-4821-SENJA-EBK',
+  },
+  {
+    id: 'LP-TRX-5019',
+    bookId: 'ritme-pagi-kebiasaan',
+    type: 'physical',
+    borrowedAt: '2026-12-10',
+    dueDate: '2026-12-24',
+    extendedCount: 0,
+    status: 'Aktif',
+    qrPayload: 'LOKA-TRX-5019-RITME-FIS',
+  },
+];
+
+export const INITIAL_HISTORY: HistoryRecord[] = [
+  {
+    id: 'LP-HIS-3104',
+    bookId: 'metode-riset-tanpa-panik',
+    type: 'ebook',
+    borrowedAt: '2026-11-04',
+    returnedAt: '2026-11-17',
+  },
+  {
+    id: 'LP-HIS-2981',
+    bookId: 'catatan-kaki-kota-hujan',
+    type: 'physical',
+    borrowedAt: '2026-10-12',
+    returnedAt: '2026-10-25',
+  },
+  {
+    id: 'LP-HIS-2710',
+    bookId: 'orbit-sunyi-kepler',
+    type: 'ebook',
+    borrowedAt: '2026-09-20',
+    returnedAt: '2026-10-03',
+  },
+];
+
+export const DEMO_USER_ACCOUNT: UserAccount = {
+  memberId: 'LP-2026-8419',
+  name: 'Rani Kusuma',
+  email: 'rani.kusuma@ui.ac.id',
+  phone: '0812-8840-2190',
+  nim: '2306194821',
+  campus: 'Universitas Indonesia',
+  major: 'Ilmu Komunikasi · Semester 6',
+  city: 'Depok, Jawa Barat',
+  bio: 'Suka baca fiksi urban sepulang kuliah dan lagi menyusun kerangka riset komunikasi digital.',
+  password: 'lokapustaka',
+  genres: ['Fiksi & Sastra', 'Psikologi'],
+  dailyGoal: 15,
+  joinedAt: '12 Oktober 2025',
+  membershipTier: 'Anggota Kampus Terverifikasi',
+};
+
+export const INITIAL_MEMBERS: MemberProfile[] = [
+  {
+    id: 'm-nayla',
+    name: 'Nayla Azzahra',
+    email: 'nayla.azzahra@ui.ac.id',
+    nim: '2306110482',
+    campus: 'Universitas Indonesia',
+    major: 'Sastra Indonesia · Semester 6',
+    city: 'Depok, Jawa Barat',
+    memberId: 'LP-2025-1104',
+    bio: 'Pecinta fiksi urban, esai budaya, dan diskusi kopi sore di FIB.',
+    genres: ['Fiksi & Sastra', 'Psikologi'],
+    booksCompleted: 6,
+    minutesRead: 840,
+    streakDays: 28,
+    favoriteBookId: 'senja-di-ujung-sudirman',
+    friendStatus: 'friend',
+    badgesCount: 5,
+    joinedAt: '14 Agustus 2025',
+  },
+  {
+    id: 'm-reza',
+    name: 'Reza Alamsyah',
+    email: 'reza.alamsyah@its.ac.id',
+    nim: '5025221049',
+    campus: 'ITS Surabaya',
+    major: 'Teknik Informatika · Semester 7',
+    city: 'Surabaya, Jawa Timur',
+    memberId: 'LP-2025-2490',
+    bio: 'Lagi kejar TA sambil menjaga kebiasaan baca 20 menit sebelum tidur.',
+    genres: ['Teknologi & Desain', 'Riset & Skripsi'],
+    booksCompleted: 5,
+    minutesRead: 710,
+    streakDays: 21,
+    favoriteBookId: 'arsitektur-algoritma-hidup',
+    friendStatus: 'friend',
+    badgesCount: 4,
+    joinedAt: '02 September 2025',
+  },
+  {
+    id: 'm-maya',
+    name: 'Maya Kartika',
+    email: 'maya.kartika@mail.ugm.ac.id',
+    nim: '23/514820/SA/22318',
+    campus: 'Universitas Gadjah Mada',
+    major: 'Sastra Inggris · Semester 5',
+    city: 'Yogyakarta, DIY',
+    memberId: 'LP-2026-3318',
+    bio: 'Suka fiksi spekulatif yang tenang dan mengoleksi kartu kutipan.',
+    genres: ['Sci-Fi', 'Fiksi & Sastra'],
+    booksCompleted: 5,
+    minutesRead: 655,
+    streakDays: 19,
+    favoriteBookId: 'orbit-sunyi-kepler',
+    friendStatus: 'pending_incoming',
+    badgesCount: 4,
+    joinedAt: '19 Januari 2026',
+  },
+  {
+    id: 'm-fajar',
+    name: 'Fajar Nugroho',
+    email: 'fajar.nugroho@students.itb.ac.id',
+    nim: '17523041',
+    campus: 'ITB Bandung',
+    major: 'Desain Produk · Semester 6',
+    city: 'Bandung, Jawa Barat',
+    memberId: 'LP-2026-4102',
+    bio: 'Belajar tipografi layar dan arsitektur kota ramah pejalan kaki.',
+    genres: ['Teknologi & Desain', 'Psikologi'],
+    booksCompleted: 4,
+    minutesRead: 520,
+    streakDays: 14,
+    favoriteBookId: 'desain-sistem-berkelanjutan',
+    friendStatus: 'pending_incoming',
+    badgesCount: 3,
+    joinedAt: '04 Februari 2026',
+  },
+  {
+    id: 'm-kevin',
+    name: 'Kevin Santoso',
+    email: 'kevin.santoso@mail.ugm.ac.id',
+    nim: '22/498120/EK/24089',
+    campus: 'Universitas Gadjah Mada',
+    major: 'Ilmu Ekonomi · Semester 8',
+    city: 'Sleman, DIY',
+    memberId: 'LP-2024-0892',
+    bio: 'Pejuang revisi bab 4 yang mengandalkan statistika humanis.',
+    genres: ['Riset & Skripsi', 'Psikologi'],
+    booksCompleted: 4,
+    minutesRead: 490,
+    streakDays: 12,
+    favoriteBookId: 'statistika-manusiawi',
+    friendStatus: 'none',
+    badgesCount: 3,
+    joinedAt: '21 Oktober 2024',
+  },
+  {
+    id: 'm-tania',
+    name: 'Tania Putri',
+    email: 'tania.putri@unpad.ac.id',
+    nim: '190110240055',
+    campus: 'Universitas Padjadjaran',
+    major: 'Psikologi · Semester 4',
+    city: 'Jatinangor, Sumedang',
+    memberId: 'LP-2026-5520',
+    bio: 'Tertarik pada psikologi atensi dan detoks media sosial.',
+    genres: ['Psikologi', 'Fiksi & Sastra'],
+    booksCompleted: 3,
+    minutesRead: 410,
+    streakDays: 11,
+    favoriteBookId: 'ekonomi-atensi-gen-z',
+    friendStatus: 'none',
+    badgesCount: 3,
+    joinedAt: '11 Maret 2026',
+  },
+  {
+    id: 'm-aulia',
+    name: 'Aulia Rahma',
+    email: 'aulia.rahma@unpad.ac.id',
+    nim: '210110230115',
+    campus: 'Universitas Padjadjaran',
+    major: 'Ilmu Komunikasi · Semester 6',
+    city: 'Bandung, Jawa Barat',
+    memberId: 'LP-2025-6015',
+    bio: 'Moderator klub baca sore dan pengulas buku kampus.',
+    genres: ['Fiksi & Sastra', 'Teknologi & Desain'],
+    booksCompleted: 5,
+    minutesRead: 580,
+    streakDays: 16,
+    favoriteBookId: 'sejarah-kopi-nusantara',
+    friendStatus: 'none',
+    badgesCount: 4,
+    joinedAt: '27 November 2025',
+  },
+];
+
+export const INITIAL_CHATS: Record<string, ChatMessage[]> = {
+  'm-nayla': [
+    {
+      id: 'msg-1',
+      senderId: 'm-nayla',
+      text: 'Hai! Sudah baca bab 4 Senja di Ujung Sudirman? Bagian catatan di KRL itu pas banget sama suasana sore di Depok.',
+      timestamp: 'Kemarin · 19:40',
+    },
+    {
+      id: 'msg-2',
+      senderId: 'me',
+      text: 'Sudah dong! Aku baru saja masukin ke daftar bacaan malam ini. Ini versi e-booknya kalau mau cek ringkasan audionya.',
+      timestamp: 'Kemarin · 19:44',
+      sharedBookId: 'senja-di-ujung-sudirman',
+    },
+  ],
+  'm-reza': [
+    {
+      id: 'msg-3',
+      senderId: 'm-reza',
+      text: 'Buat referensi TA atau manajemen fokus, buku ini kepakai banget sih di lab.',
+      timestamp: '2 hari lalu · 14:15',
+      sharedBookId: 'ritme-pagi-kebiasaan',
+    },
+  ],
+};
 
 export const INITIAL_BADGES: BadgeItem[] = [
   {
@@ -518,7 +864,7 @@ export const INITIAL_BADGES: BadgeItem[] = [
   {
     id: 'night-reader',
     title: 'Pembaca Malam Teduh',
-    description: 'Menggunakan tema Kertas Hangat atau Malam Teduh untuk 5 sesi baca.',
+    description: 'Menggunakan tema Krem Hangat atau Malam Teduh untuk 5 sesi baca.',
     requirement: '5 sesi ramah mata',
     progress: 5,
     goal: 5,
@@ -559,17 +905,25 @@ export const INITIAL_CLUBS: BookClub[] = [
     posts: [
       {
         id: 'p1',
+        authorId: 'm-nayla',
         author: 'Nayla Azzahra',
         campus: 'FIB UI',
         timeAgo: '2 jam lalu',
         content: 'Bagian catatan pensil di margin buku itu relate banget sama kebiasaan pinjam buku di perpustakaan pusat!',
+        taggedBookId: 'senja-di-ujung-sudirman',
       },
       {
         id: 'p2',
+        authorId: 'm-fajar',
         author: 'Fajar Nugroho',
         campus: 'FSRD ITB',
         timeAgo: '45 menit lalu',
-        content: 'Setuju, tempo ceritanya tenang dan nggak terburu-buru. Pas buat jeda habis studio.',
+        content: '@Nayla Azzahra Setuju, tempo ceritanya tenang dan nggak terburu-buru. Pas buat jeda habis studio.',
+        replyTo: {
+          postId: 'p1',
+          author: 'Nayla Azzahra',
+          excerpt: 'Bagian catatan pensil di margin buku itu relate banget...',
+        },
       },
     ],
   },
@@ -584,10 +938,12 @@ export const INITIAL_CLUBS: BookClub[] = [
     posts: [
       {
         id: 'p3',
+        authorId: 'm-kevin',
         author: 'Kevin Santoso',
         campus: 'FEB UGM',
         timeAgo: '5 jam lalu',
         content: 'Setelah coba aturan 20 menit per jurnal di Bab 1, daftar pustakaku akhirnya rapi juga minggu ini.',
+        taggedBookId: 'metode-riset-tanpa-panik',
       },
     ],
   },
@@ -602,10 +958,12 @@ export const INITIAL_CLUBS: BookClub[] = [
     posts: [
       {
         id: 'p4',
+        authorId: 'm-tania',
         author: 'Tania Putri',
         campus: 'Psikologi Unpad',
         timeAgo: '1 hari lalu',
-        content: 'Mode Kertas Hangat di aplikasi ini beneran ngebantu ngurangin silau pas baca jam 10 malam.',
+        content: 'Mode Krem Hangat di Loka Pustaka beneran ngebantu ngurangin silau pas baca jam 10 malam.',
+        taggedBookId: 'ritme-pagi-kebiasaan',
       },
     ],
   },
@@ -648,11 +1006,4 @@ export const INITIAL_REVIEWS: BookReview[] = [
     likes: 15,
     createdAt: '1 minggu lalu',
   },
-];
-
-export const LEADERBOARD_STUDENTS = [
-  { rank: 1, name: 'Nayla Azzahra', campus: 'Universitas Indonesia', streak: 28, minutes: 840, books: 6 },
-  { rank: 2, name: 'Reza Alamsyah', campus: 'ITS Surabaya', streak: 21, minutes: 710, books: 5 },
-  { rank: 3, name: 'Maya Kartika', campus: 'Universitas Gadjah Mada', streak: 19, minutes: 655, books: 5 },
-  { rank: 4, name: 'Fajar Nugroho', campus: 'ITB Bandung', streak: 14, minutes: 520, books: 4 },
 ];

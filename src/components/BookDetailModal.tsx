@@ -1,31 +1,60 @@
-import { X, BookOpen, BookmarkCheck, Clock, Headphones, Quote } from 'lucide-react';
-import type { Book } from '../data/libraryData';
+import {
+  X,
+  BookOpen,
+  Tablet,
+  Building2,
+  Clock,
+  Headphones,
+  Quote,
+  Heart,
+  Share2,
+  MapPin,
+  Check,
+} from 'lucide-react';
+import type { Book, LoanRecord } from '../data/libraryData';
 import { BookCover } from './BookCover';
 
 interface BookDetailModalProps {
   book: Book | null;
-  isBorrowed: boolean;
+  activeEbookLoan: LoanRecord | null;
+  activePhysicalLoan: LoanRecord | null;
   isWaitlisted: boolean;
+  isWishlisted: boolean;
   onClose: () => void;
-  onToggleBorrow: (book: Book) => void;
+  onBorrowEbook: (book: Book) => void;
+  onBookPhysical: (book: Book) => void;
+  onReturnLoan: (loanId: string) => void;
   onToggleWaitlist: (book: Book) => void;
+  onToggleWishlist: (bookId: string) => void;
   onOpenReader: (book: Book) => void;
   onShareQuote: (text: string, bookTitle: string, author: string) => void;
+  onShareBookToDm: (book: Book) => void;
+  onShareQuoteToDm: (quote: { text: string; bookTitle: string; author: string }) => void;
+  onOpenLoanQr: (loan: LoanRecord) => void;
 }
 
 export function BookDetailModal({
   book,
-  isBorrowed,
+  activeEbookLoan,
+  activePhysicalLoan,
   isWaitlisted,
+  isWishlisted,
   onClose,
-  onToggleBorrow,
+  onBorrowEbook,
+  onBookPhysical,
+  onReturnLoan,
   onToggleWaitlist,
+  onToggleWishlist,
   onOpenReader,
   onShareQuote,
+  onShareBookToDm,
+  onShareQuoteToDm,
+  onOpenLoanQr,
 }: BookDetailModalProps) {
   if (!book) return null;
 
-  const canBorrow = book.copiesAvailable > 0 || isBorrowed;
+  const isEbookBorrowed = Boolean(activeEbookLoan);
+  const isPhysicalBooked = Boolean(activePhysicalLoan);
 
   return (
     <div
@@ -35,7 +64,31 @@ export function BookDetailModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#22252A]/60 p-4 backdrop-blur-xs"
     >
       <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-xl border border-[#E2DCCE] dark:border-[#272D2A] bg-[#F8F5EE] dark:bg-[#141716] p-6 sm:p-8 shadow-xl">
-        <div className="flex justify-end">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onToggleWishlist(book.id)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                isWishlisted
+                  ? 'border-[#C87D55] bg-[#C87D55]/15 text-[#A85933] dark:text-[#E09B76]'
+                  : 'border-[#DCD4C4] dark:border-[#2C3330] text-[#52565E] dark:text-[#A4ABA8] hover:text-[#22252A] dark:hover:text-[#F2EFE8]'
+              }`}
+            >
+              <Heart className={`h-3.5 w-3.5 ${isWishlisted ? 'fill-current' : ''}`} />
+              <span>{isWishlisted ? 'Tersimpan di Wishlist' : 'Simpan ke Wishlist'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onShareBookToDm(book)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#1E3F32]/30 dark:border-[#68B894]/35 px-3 py-1.5 text-xs font-semibold text-[#1E3F32] dark:text-[#68B894] hover:bg-[#1E3F32]/10 transition-colors"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              <span>Bagikan ke Teman (DM)</span>
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={onClose}
@@ -46,9 +99,17 @@ export function BookDetailModal({
           </button>
         </div>
 
-        <div className="mt-2 grid grid-cols-1 sm:grid-cols-12 gap-6 sm:gap-8">
-          <div className="sm:col-span-4">
+        <div className="mt-4 grid grid-cols-1 sm:grid-cols-12 gap-6 sm:gap-8">
+          <div className="sm:col-span-4 space-y-3">
             <BookCover book={book} className="aspect-[3/4] w-full max-w-[220px] mx-auto sm:max-w-none" />
+            <button
+              type="button"
+              onClick={() => onOpenReader(book)}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#C87D55] hover:bg-[#B86D45] px-4 py-2.5 text-sm font-semibold text-[#1E2024] transition-colors"
+            >
+              <BookOpen className="h-4 w-4" />
+              <span>{isEbookBorrowed ? 'Baca E-Book Sekarang' : 'Baca Pratinjau & Audio'}</span>
+            </button>
           </div>
 
           <div className="sm:col-span-8 flex flex-col justify-between space-y-5">
@@ -83,6 +144,131 @@ export function BookDetailModal({
                 {book.synopsis}
               </p>
 
+              {/* Real-time Detailed Stock Panel */}
+              <div className="rounded-xl border border-[#DCD4C4] dark:border-[#2C3330] bg-[#EFEAE0] dark:bg-[#1B201E] p-4 space-y-3">
+                <p className="text-xs font-semibold text-[#22252A] dark:text-[#F2EFE8]">
+                  Ketersediaan Stok Real-Time
+                </p>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* E-Book Stock & Action */}
+                  <div className="flex flex-col justify-between rounded-lg border border-[#E2DCCE] dark:border-[#272D2A] bg-[#F8F5EE] dark:bg-[#141716] p-3.5 space-y-3">
+                    <div className="space-y-1">
+                      <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E3F32] dark:text-[#68B894]">
+                        <Tablet className="h-3.5 w-3.5" />
+                        <span>Lisensi E-Book</span>
+                      </p>
+                      <p className="text-xs font-mono tabular-nums text-[#22252A] dark:text-[#F2EFE8]">
+                        E-book: Tersedia {book.copiesAvailable}/{book.totalCopies} lisensi
+                      </p>
+                    </div>
+
+                    {isEbookBorrowed && activeEbookLoan ? (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-[11px] text-[#1E3F32] dark:text-[#68B894] font-medium">
+                          <span className="inline-flex items-center gap-1">
+                            <Check className="h-3 w-3" />
+                            <span>Sedang Dipinjam</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => onOpenLoanQr(activeEbookLoan)}
+                            className="underline"
+                          >
+                            Lihat QR
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onReturnLoan(activeEbookLoan.id)}
+                          className="w-full rounded-lg border border-[#DCD4C4] dark:border-[#2C3330] px-3 py-2 text-xs font-semibold text-[#22252A] dark:text-[#F2EFE8] hover:bg-[#EFEAE0] dark:hover:bg-[#1B201E]"
+                        >
+                          Kembalikan E-Book
+                        </button>
+                      </div>
+                    ) : book.copiesAvailable > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => onBorrowEbook(book)}
+                        className="w-full rounded-lg bg-[#1E3F32] dark:bg-[#68B894] px-3 py-2 text-xs font-semibold text-[#F8F5EE] dark:text-[#141716] hover:bg-[#163026] transition-colors"
+                      >
+                        Pinjam E-Book
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onToggleWaitlist(book)}
+                        className={`w-full inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
+                          isWaitlisted
+                            ? 'border-[#C87D55] bg-[#C87D55]/15 text-[#A85933] dark:text-[#E09B76]'
+                            : 'border-[#DCD4C4] dark:border-[#2C3330] text-[#22252A] dark:text-[#F2EFE8]'
+                        }`}
+                      >
+                        <Clock className="h-3.5 w-3.5" />
+                        <span>{isWaitlisted ? 'Di Antrean E-Book' : 'Antre Lisensi E-Book'}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Physical Book Stock & Booking Action */}
+                  <div className="flex flex-col justify-between rounded-lg border border-[#E2DCCE] dark:border-[#272D2A] bg-[#F8F5EE] dark:bg-[#141716] p-3.5 space-y-3">
+                    <div className="space-y-1">
+                      <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#A85933] dark:text-[#E09B76]">
+                        <Building2 className="h-3.5 w-3.5" />
+                        <span>Koleksi Fisik</span>
+                      </p>
+                      <p className="text-xs font-mono tabular-nums text-[#22252A] dark:text-[#F2EFE8]">
+                        Buku Fisik di Perpus Pusat: Tersedia {book.physicalCopiesAvailable}/{book.physicalTotalCopies} eksemplar
+                      </p>
+                      <p className="inline-flex items-start gap-1 text-[11px] text-[#52565E] dark:text-[#A4ABA8]">
+                        <MapPin className="h-3 w-3 shrink-0 mt-0.5" />
+                        <span>{book.shelfLocation}</span>
+                      </p>
+                    </div>
+
+                    {isPhysicalBooked && activePhysicalLoan ? (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-[11px] text-[#1E3F32] dark:text-[#68B894] font-medium">
+                          <span className="inline-flex items-center gap-1">
+                            <Check className="h-3 w-3" />
+                            <span>{activePhysicalLoan.status}</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => onOpenLoanQr(activePhysicalLoan)}
+                            className="underline"
+                          >
+                            QR Booking
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onReturnLoan(activePhysicalLoan.id)}
+                          className="w-full rounded-lg border border-[#DCD4C4] dark:border-[#2C3330] px-3 py-2 text-xs font-semibold text-[#22252A] dark:text-[#F2EFE8] hover:bg-[#EFEAE0] dark:hover:bg-[#1B201E]"
+                        >
+                          Batalkan / Kembalikan Fisik
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={book.physicalCopiesAvailable <= 0}
+                        onClick={() => onBookPhysical(book)}
+                        className={`w-full rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+                          book.physicalCopiesAvailable > 0
+                            ? 'border border-[#1E3F32] dark:border-[#68B894] text-[#1E3F32] dark:text-[#68B894] hover:bg-[#1E3F32] hover:text-[#F8F5EE] dark:hover:bg-[#68B894] dark:hover:text-[#141716]'
+                            : 'cursor-not-allowed border border-[#DCD4C4] dark:border-[#2C3330] text-[#52565E] dark:text-[#A4ABA8] opacity-60'
+                        }`}
+                      >
+                        {book.physicalCopiesAvailable > 0
+                          ? 'Booking Buku Fisik'
+                          : 'Stok Fisik Sedang Kosong'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
               <div className="rounded-lg border border-[#E2DCCE] dark:border-[#272D2A] bg-[#EFEAE0] dark:bg-[#1B201E] p-3.5">
                 <p className="text-xs font-semibold text-[#22252A] dark:text-[#F2EFE8]">
                   Kenapa cocok untuk mahasiswa
@@ -91,60 +277,6 @@ export function BookDetailModal({
                   {book.whyStudentsLoveIt}
                 </p>
               </div>
-            </div>
-
-            {/* Action Buttons: Baca Sekarang & Pinjam 1-Tap */}
-            <div className="space-y-3 pt-2">
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => onOpenReader(book)}
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#C87D55] hover:bg-[#B86D45] px-5 py-2.5 text-sm font-semibold text-[#1E2024] transition-colors whitespace-nowrap"
-                >
-                  <BookOpen className="h-4 w-4" />
-                  <span>{isBorrowed ? 'Baca Sekarang' : 'Baca Pratinjau & Audio'}</span>
-                </button>
-
-                {canBorrow ? (
-                  <button
-                    type="button"
-                    onClick={() => onToggleBorrow(book)}
-                    className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors whitespace-nowrap ${
-                      isBorrowed
-                        ? 'border-[#1E3F32]/40 dark:border-[#68B894]/40 bg-[#1E3F32]/10 dark:bg-[#68B894]/15 text-[#1E3F32] dark:text-[#68B894]'
-                        : 'border-[#1E3F32] dark:border-[#68B894] bg-[#1E3F32] dark:bg-[#68B894] text-[#F8F5EE] dark:text-[#141716] hover:bg-[#163026] dark:hover:bg-[#7CC7A5]'
-                    }`}
-                  >
-                    <BookmarkCheck className="h-4 w-4" />
-                    <span>
-                      {isBorrowed
-                        ? 'Kembalikan Lebih Awal'
-                        : `Pinjam (${book.copiesAvailable}/${book.totalCopies} tersedia)`}
-                    </span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => onToggleWaitlist(book)}
-                    className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors whitespace-nowrap ${
-                      isWaitlisted
-                        ? 'border-[#C87D55]/50 bg-[#C87D55]/15 text-[#A85933] dark:text-[#E09B76]'
-                        : 'border-[#DCD4C4] dark:border-[#2C3330] text-[#22252A] dark:text-[#F2EFE8] hover:bg-[#EFEAE0] dark:hover:bg-[#1B201E]'
-                    }`}
-                  >
-                    <Clock className="h-4 w-4" />
-                    <span>
-                      {isWaitlisted
-                        ? 'Terdaftar di Antrean Pintar'
-                        : 'Salinan Penuh · Masuk Antrean (~2 hari)'}
-                    </span>
-                  </button>
-                )}
-              </div>
-
-              <p className="text-[11px] text-[#52565E] dark:text-[#A4ABA8]">
-                Peminjaman digital berlaku 14 hari dengan pengembalian otomatis—bebas denda keterlambatan.
-              </p>
             </div>
           </div>
         </div>
@@ -164,14 +296,26 @@ export function BookDetailModal({
                   <p className="font-serif italic text-sm leading-relaxed text-[#22252A] dark:text-[#F2EFE8]">
                     “{q}”
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => onShareQuote(q, book.title, book.author)}
-                    className="mt-3 inline-flex items-center gap-1.5 self-start text-xs font-semibold text-[#1E3F32] dark:text-[#68B894] hover:underline"
-                  >
-                    <Quote className="h-3.5 w-3.5" />
-                    <span>Jadikan Kartu Kutipan</span>
-                  </button>
+                  <div className="mt-3 flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => onShareQuote(q, book.title, book.author)}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E3F32] dark:text-[#68B894] hover:underline"
+                    >
+                      <Quote className="h-3.5 w-3.5" />
+                      <span>Studio Kutipan</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onShareQuoteToDm({ text: q, bookTitle: book.title, author: book.author })
+                      }
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#A85933] dark:text-[#E09B76] hover:underline"
+                    >
+                      <Share2 className="h-3.5 w-3.5" />
+                      <span>Kirim ke DM</span>
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
